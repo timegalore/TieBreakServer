@@ -175,8 +175,12 @@ class crosstable_dutch(crosstable):
         ca = a["cid"]
         cb = b["cid"]
         if self.checkonly:
-            hb = b.get("hst", {}).get("val", "")
-            canmeet = hb != "" and int(hb[0:-1]) == a["cid"]
+            opp = self.history_opponent_cid(b)
+            canmeet = opp is not None and opp == ca
+            if not canmeet:
+                opp = self.history_opponent_cid(a)
+                canmeet = opp is not None and opp == cb
+            return canmeet
         else:    
             canmeet = played < self.maxmeets and ca != cb and a["rfp"] and b["rfp"] or ca < self.BLOB and cb == self.BLOB
             for col in ["w", "b"]:

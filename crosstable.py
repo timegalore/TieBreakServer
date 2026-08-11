@@ -92,7 +92,66 @@ class crosstable:
         for pos in range(0, len(tblist)):
             mytb = tb.parse_tiebreak(pos + 1, tblist[pos])
             tb.compute_single_tiebreak(mytb)
+        if self.checkonly:
+            self.inject_check_round_history(tb.cmps, tournament, rnd)
         return tb.cmps
+
+    def inject_check_round_history(self, cmps, tournament, rnd):
+        """
+        Check-only needs each player's actual pairing for ``rnd`` in RFP history.
+        Standings are still computed through rnd-1, so those games are not in
+        ``rsts``; copy them from the tournament game/match list into hst[rnd]
+        (and ``val``) so update_canmeet / update_color can read opponent+color.
+        """
+        scorename = "match" if tournament.get("teamTournament") else "game"
+        bye_codes = {"W": "F", "D": "H", "L": "Z", "P": "pab", "A": "=", "U": "-", "Z": "Z"}
+        for game in tournament.get(scorename + "List", []):
+            if game.get("round") != rnd:
+                continue
+            white = game.get("white", 0)
+            black = game.get("black", 0)
+            played = game.get("played", True)
+            if white in cmps:
+                if black == 0:
+                    code = bye_codes.get(game.get("wResult", "Z"), "Z") if not played else "0w"
+                else:
+                    code = "%dw" % black
+                hst = cmps[white]["tiebreakDetails"][RFP]
+                hst[rnd] = code
+                hst["val"] = code
+            if black > 0 and black in cmps:
+                code = "%db" % white
+                hst = cmps[black]["tiebreakDetails"][RFP]
+                hst[rnd] = code
+                hst["val"] = code
+
+    def history_opponent_cid(self, competitor):
+        """
+        Parse opponent start number from RFP/hst for the round being checked.
+        Accepts codes like ``19w``, ``3b``, ``0w``. Returns None for non-pairing
+        tokens (``Y``, ``H``, ``Z``, ``pab``, ``+``, empty, ...).
+        """
+        hst = competitor.get("hst") or {}
+        raw = hst.get(self.rnd)
+        if raw is None or raw is True or raw is False:
+            raw = hst.get("val", "")
+        if not isinstance(raw, str) or not raw:
+            return None
+        # Must end with a colour / result letter and start with digits.
+        if not raw[-1].isalpha():
+            return None
+        digits = []
+        for ch in raw[:-1]:
+            if ch.isdigit():
+                digits.append(ch)
+            else:
+                return None
+        if not digits:
+            return None
+        try:
+            return int("".join(digits))
+        except ValueError:
+            return None
 
     def list_edges(self, cmps, maxmeets, topcolor, prohibited):
         self.cmps = cmps
@@ -221,10 +280,12 @@ class crosstable:
         ca = a["cid"]
         cb = b["cid"]
         if self.checkonly:
-            hb = b.get("hst", {}).get("val", "")
-            if hb == "":
-                hb = "0w"
-            canmeet = hb != "" and int(hb[0:-1]) == a["cid"]
+            opp = self.history_opponent_cid(b)
+            canmeet = opp is not None and opp == ca
+            if not canmeet:
+                opp = self.history_opponent_cid(a)
+                canmeet = opp is not None and opp == cb
+            return canmeet
         else:    
            canmeet = played < self.maxmeets and ca != cb and a["rfp"] and b["rfp"] or ca < self.BLOB and cb == self.BLOB
         return canmeet
