@@ -429,6 +429,7 @@ class tiebreak:
                 "res": rst["wResult"],
                 "color": "w",
                 "played": rst["played"],
+                "countColour": rst.get("countColour", rst["played"]),
                 "vur": wVur,
                 "rated": rst["rated"] if "rated" in rst else (rst["played"] and black > 0),
                 "opponent": black,
@@ -445,6 +446,7 @@ class tiebreak:
                 "res": rst["bResult"],
                 "color": "b",
                 "played": rst["played"],
+                "countColour": rst.get("countColour", rst["played"]),
                 "vur": bVur,
                 "rated": rst["rated"] if "rated" in rst else (rst["played"] and white > 0),
                 "opponent": white,
@@ -649,7 +651,8 @@ class tiebreak:
                             tbscore[prefix + "lmp"] = rnd
 
                     for comp in complist:
-                        if comp["played"] and comp["opponent"] > 0:
+                        counts_colour = comp.get("countColour", comp["played"])
+                        if counts_colour and comp["opponent"] > 0:
                             ocol = ncol = comp["color"]
                             pf = 1 if ocol == "w" else -1
                             self.addtbval(tbscore[prefix + "cod"], rnd, pf)
