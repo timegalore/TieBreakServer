@@ -1488,7 +1488,16 @@ class tiebreak:
         self.compute_acc(tb, cmps, rounds)
         (scorename, points, scoretype, prefix) = self.get_scoreinfo(tb, True)
         last = self.rounds - 1
-        lim = scoretype["W"] * last * (self.teamsize if points == "gpoints" else 1) / Decimal("2.0")
+        # W scores a no-show win as 1. Variable events set maxPointsPerGame to the
+        # largest score one board can award, which is the topscorer ceiling.
+        per_game = self.tournament.get("maxPointsPerGame")
+        if per_game is None:
+            win_value = scoretype["W"]
+        elif isinstance(per_game, Decimal):
+            win_value = per_game
+        else:
+            win_value = Decimal(str(per_game))
+        lim = win_value * last * (self.teamsize if points == "gpoints" else 1) / Decimal("2.0")
         for startno, cmp in cmps.items():
             tbscore = cmp["tbval"]
             val = (rounds >= last) and tbscore[prefix + "acc"][last] > lim

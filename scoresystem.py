@@ -215,8 +215,11 @@ class scoresystem:
         trans = {}
         for result in ["W", "D", "L", "Z"]:
             trans[score[result]] = result
+        # P and X may be a value that is not the win, draw, loss, or zero
+        # (a 1-point bye beside a 3-point win, or 162 X at ½ beside a draw of 1).
+        # Keep that number. Aliasing it only when it matches avoids KeyError.
         for result in ["F", "H", "P", "A", "U"]:
-            if isinstance(score[result], Decimal):
+            if isinstance(score[result], Decimal) and score[result] in trans:
                 score[result] = trans[score[result]]
         self.score["game"] = score
         eqok = False
